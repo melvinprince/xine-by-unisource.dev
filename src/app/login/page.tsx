@@ -98,7 +98,7 @@ export default function LoginPage() {
       } else if (res.status === 403 && data.banned) {
         setIsBanned(true);
         setRemainingAttempts(0);
-        setError(data.error || 'This device has been permanently banned.');
+        setError(data.error || 'This IP has been temporarily blocked.');
         setPassword('');
       } else {
         if (data.remaining_attempts != null) {
@@ -265,7 +265,7 @@ export default function LoginPage() {
                     marginBottom: '0.5rem',
                   }}
                 >
-                  Access Permanently Banned
+                  Access Temporarily Blocked
                 </h3>
                 <p
                   style={{
@@ -274,7 +274,7 @@ export default function LoginPage() {
                     lineHeight: 1.5,
                   }}
                 >
-                  This device and IP address have been permanently banned due to too many failed login attempts. Contact the administrator if you believe this is an error.
+                  This IP address has been blocked for 24 hours due to too many failed login attempts. Contact the administrator if you believe this is an error.
                 </p>
               </div>
             ) : (
@@ -404,8 +404,8 @@ export default function LoginPage() {
                     <AlertTriangle size={14} style={{ flexShrink: 0 }} />
                     <span>
                       {remainingAttempts === 1
-                        ? 'Last attempt remaining. You will be permanently banned on the next failure.'
-                        : `${remainingAttempts} attempts remaining before permanent ban.`}
+                        ? 'Last attempt remaining. This IP will be blocked for 24 hours on the next failure.'
+                        : `${remainingAttempts} attempts remaining before a 24-hour block.`}
                     </span>
                   </div>
                 )}

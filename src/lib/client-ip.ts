@@ -5,12 +5,22 @@
 // so taking a spoofable value here corrupts visitor counts and lets anyone
 // bypass rate limiting by rotating a header.
 //
-// Trust order: headers written by an edge/CDN that overwrite whatever the
-// client sent, then X-Forwarded-For read from the RIGHT (each proxy appends
-// the peer it saw, so the rightmost entries are the ones we control).
+// Trust order: headers our own nginx writes on every request, overwriting
+// whatever the client sent, then X-Forwarded-For read from the RIGHT (each
+// proxy appends the peer it saw, so the rightmost entries are the ones we
+// control).
+//
+// Production nginx contract (analytics vhost):
+//   include snippets/cloudflare-real-ip.conf;   # real_ip from CF ranges only
+//   proxy_set_header CF-Connecting-IP $remote_addr;
+//   proxy_set_header X-Real-IP        $remote_addr;
+// so both headers carry the real client IP, and a client that connects to the
+// origin directly cannot forge them. True-Client-IP is NOT trusted because
+// nginx does not overwrite it.
 // ============================================================
 
-import type { NextRequest } from "next/server";
+/** Anything with a Fetch-style headers object (NextRequest, Request). */
+type RequestLike = { headers: { get(name: string): string | null } };
 
 /**
  * Number of trusted reverse proxies between the client and this app.
@@ -35,15 +45,12 @@ function clean(value: string | null | undefined): string {
  * Returns "" when no header is present (direct connection in local dev),
  * which callers treat as "unidentified" rather than as a shared bucket.
  */
-export function getClientIp(request: NextRequest): string {
+export function getClientIp(request: RequestLike): string {
   const h = (name: string) => request.headers.get(name);
 
-  // 1. Edge-set headers. These are overwritten by the edge on every request,
-  //    so a client-supplied value cannot survive.
-  const edge =
-    clean(h("cf-connecting-ip")) ||
-    clean(h("true-client-ip")) ||
-    clean(h("x-real-ip"));
+  // 1. Headers set by our nginx. Overwritten on every request, so a
+  //    client-supplied value cannot survive.
+  const edge = clean(h("cf-connecting-ip")) || clean(h("x-real-ip"));
   if (edge) return edge;
 
   // 2. X-Forwarded-For, counted from the right.

@@ -12,6 +12,7 @@ import {
   type BotVerdict,
 } from "@/lib/bot-detection";
 import { getClientIp } from "@/lib/client-ip";
+import { getSessionSecret } from "@/lib/session-secret";
 import {
   getCachedSite,
   setCachedSite,
@@ -28,7 +29,9 @@ function saltForDate(day: string): string {
   let salt = saltCache.get(day);
   if (!salt) {
     // VULN-014 FIX: Include server-side secret in salt to prevent precomputation
-    const serverSecret = process.env.SESSION_SECRET || process.env.DASHBOARD_PASSWORD || "";
+    // A missing secret (logged by getSessionSecret) degrades to an unsecreted
+    // salt rather than dropping analytics; auth refuses to run without it.
+    const serverSecret = getSessionSecret() ?? "";
     salt = createHash("sha256")
       .update(day + "-wa-pro-salt-" + serverSecret + "-" + process.env.NODE_ENV)
       .digest("hex")

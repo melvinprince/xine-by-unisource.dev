@@ -279,9 +279,10 @@ The project includes a GitHub Actions workflow (`.github/workflows/deploy.yml`) 
 | `DATABASE_URL` | Yes* | PostgreSQL connection string (Supabase/Neon) |
 | `STANDALONE_OUTPUT`| No | Set to `false` when deploying to Vercel |
 | **App Configuration**| | |
-| `DASHBOARD_PASSWORD` | Yes | Password to access the dashboard |
+| `DASHBOARD_PASSWORD` | No | Legacy; no longer read by the app (sessions use `SESSION_SECRET`) |
 | `DASHBOARD_PASSWORD_HASH` | No | (Recommended) Bcrypt hash of your password |
-| `SESSION_SECRET` | No | (Recommended) Random 64-char hex string for session crypto |
+| `SESSION_SECRET` | Yes | Random 64-char hex string for session crypto (min 32 chars; no fallback) |
+| `REGISTRATION_MODE` | No | `closed` (default), `invite_only` or `open`. The first account on an empty DB can always register |
 | `CRON_SECRET` | Yes* | (Required if using cron endpoints `api/cron/*`) |
 | `CF_API_TOKEN` | No | Cloudflare API token (for cache purging) |
 | `CF_ZONE_ID` | No | Cloudflare zone ID |

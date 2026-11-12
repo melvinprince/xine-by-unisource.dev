@@ -19,6 +19,31 @@ function RegisterForm() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  // Registration policy from the server (REGISTRATION_MODE). Until it loads
+  // the form is shown; the API enforces the policy either way.
+  const [mode, setMode] = useState<'closed' | 'invite_only' | 'open' | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/auth/register', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && (data?.mode === 'closed' || data?.mode === 'invite_only' || data?.mode === 'open')) {
+          setMode(data.mode);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const blockedMessage =
+    mode === 'closed'
+      ? 'Registration is closed'
+      : mode === 'invite_only' && !token
+        ? 'Registration is by invitation only'
+        : '';
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -215,9 +240,32 @@ function RegisterForm() {
             fontSize: '0.9375rem',
           }}
         >
-          Create your account to accept the invitation
+          {blockedMessage
+            ? 'New accounts cannot be created on this instance.'
+            : token
+              ? 'Create your account to accept the invitation'
+              : 'Create your account'}
         </p>
 
+        {blockedMessage ? (
+          <div
+            className="login-card glass-card"
+            role="status"
+            style={{ padding: '2rem', overflow: 'visible' }}
+          >
+            <p style={{ fontWeight: 600, color: 'var(--color-text-primary)', marginBottom: '0.75rem' }}>
+              {blockedMessage}
+            </p>
+            <p style={{ color: 'var(--color-text-secondary)', fontSize: '0.875rem', marginBottom: '1.25rem' }}>
+              {mode === 'closed'
+                ? 'Ask the administrator if you need access.'
+                : 'Use the link in your invitation email to sign up.'}
+            </p>
+            <a href="/login" style={{ color: 'var(--color-accent)', fontSize: '0.875rem', fontWeight: 500 }}>
+              Back to sign in
+            </a>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit}>
           <div
             className="login-card glass-card"
@@ -405,6 +453,7 @@ function RegisterForm() {
             </button>
           </div>
         </form>
+        )}
 
         <p
           className="login-field"

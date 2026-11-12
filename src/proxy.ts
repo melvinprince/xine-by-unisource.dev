@@ -1,42 +1,51 @@
 import { NextRequest, NextResponse } from "next/server";
 import { isDashboardRateLimited } from "@/lib/rate-limit";
+import { getClientIp } from "@/lib/client-ip";
+import { getSessionSecret } from "@/lib/session-secret";
+import { activeBanCutoff, BAN_DURATION_MS } from "@/lib/login-ban";
 
 const COOKIE_NAME = "analytics_session";
 const MAX_AGE_MS = 24 * 60 * 60 * 1000; // 1 day (reduced from 7 days for security)
 
 // ── In-memory ban cache (avoids DB hit on every request) ──
-const banCache = new Map<string, number>(); // ip → cached timestamp
+const banCache = new Map<string, number>(); // ip → ban expiry (ms)
 const BAN_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
 
 // NOTE: Server-side session store is not possible with in-memory Maps in Next.js
 // because middleware (Edge Runtime) and API routes (Node Runtime) run in separate
 // processes with separate memory. Session security is enforced via:
-// 1. Separate SESSION_SECRET (not the password)
+// 1. Separate SESSION_SECRET (not the password), see lib/session-secret.ts
 // 2. Constant-time HMAC comparison
 // 3. Reduced 1-day token lifetime
 // 4. Cookie cleared on logout
 
 async function isIpBanned(ip: string): Promise<boolean> {
   // Check in-memory cache first
+  // Cache a positive result for at most BAN_CACHE_TTL and never past the
+  // ban's own expiry.
   const cached = banCache.get(ip);
-  if (cached && Date.now() - cached < BAN_CACHE_TTL) {
-    return true;
+  if (cached !== undefined) {
+    if (cached > Date.now()) return true;
+    banCache.delete(ip);
   }
 
   // Query database
   try {
     const { db } = await import("@/lib/db");
     const { bannedLogins } = await import("@/lib/db/schema");
-    const { eq } = await import("drizzle-orm");
+    const { eq, and, gt, desc } = await import("drizzle-orm");
 
+    // Bans expire BAN_DURATION_MS after banned_at; older rows are ignored.
     const bans = await db
-      .select({ id: bannedLogins.id })
+      .select({ banned_at: bannedLogins.banned_at })
       .from(bannedLogins)
-      .where(eq(bannedLogins.ip, ip))
+      .where(and(eq(bannedLogins.ip, ip), gt(bannedLogins.banned_at, activeBanCutoff())))
+      .orderBy(desc(bannedLogins.banned_at))
       .limit(1);
 
     if (bans.length > 0) {
-      banCache.set(ip, Date.now());
+      const expiresAt = bans[0].banned_at.getTime() + BAN_DURATION_MS;
+      banCache.set(ip, Math.min(expiresAt, Date.now() + BAN_CACHE_TTL));
       return true;
     }
   } catch (error) {
@@ -50,19 +59,7 @@ async function isIpBanned(ip: string): Promise<boolean> {
 
 // Export a function to update the cache when a new ban is created
 export function addToBanCache(ip: string) {
-  banCache.set(ip, Date.now());
-}
-
-/**
- * Gets the session signing secret.
- * Uses SESSION_SECRET if set, otherwise falls back to DASHBOARD_PASSWORD.
- * VULN-005 FIX: Prefer separate secret from the password.
- */
-function getSessionSecret(): string | undefined {
-  if (!process.env.SESSION_SECRET) {
-    console.warn("[security] SESSION_SECRET is not defined. Falling back to DASHBOARD_PASSWORD. This is insecure for production!");
-  }
-  return process.env.SESSION_SECRET || process.env.DASHBOARD_PASSWORD;
+  banCache.set(ip, Date.now() + BAN_CACHE_TTL);
 }
 
 /**
@@ -130,16 +127,13 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   // ── Ban check for login-related routes ──
   if (pathname === "/login" || pathname === "/api/auth/login") {
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
+    const ip = getClientIp(request) || "unknown";
 
     if (ip !== "unknown" && (await isIpBanned(ip))) {
       if (pathname.startsWith("/api/")) {
         return NextResponse.json(
           {
-            error: "This IP has been permanently banned due to too many failed login attempts.",
+            error: "This IP has been temporarily blocked for 24 hours due to too many failed login attempts.",
             banned: true,
           },
           { status: 403 }

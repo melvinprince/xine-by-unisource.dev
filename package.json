@@ -18,7 +18,8 @@
     "build:tracker": "terser src/tracking.js --compress --mangle --output public/t.js",
     "start": "next start",
     "lint": "eslint",
-    "check:bots": "tsx scripts/bot-detection-check.ts"
+    "check:bots": "tsx scripts/bot-detection-check.ts",
+    "check:auth": "tsx scripts/auth-hardening-check.ts"
   },
   "dependencies": {
     "@gsap/react": "^2.1.2",

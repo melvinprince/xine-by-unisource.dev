@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   ...(process.env.STANDALONE_OUTPUT !== 'false' ? { output: 'standalone' as const } : {}),
   async headers() {
     // Shared security headers (safe for all routes)
@@ -36,6 +37,12 @@ const nextConfig: NextConfig = {
           },
           {
             key: 'Timing-Allow-Origin',
+            value: '*',
+          },
+          // Lets embedders load t.js with crossorigin="anonymous" and an
+          // integrity hash (SRI). The file is public, so this exposes nothing.
+          {
+            key: 'Access-Control-Allow-Origin',
             value: '*',
           },
         ],

@@ -19,8 +19,9 @@ services:
       - DB_NAME=${DB_NAME:-analytics_db}
       
       # Application security
-      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:?DASHBOARD_PASSWORD is required}
-      - SESSION_SECRET=${SESSION_SECRET:-}
+      - DASHBOARD_PASSWORD=${DASHBOARD_PASSWORD:-}
+      - SESSION_SECRET=${SESSION_SECRET:?SESSION_SECRET is required (32+ chars)}
+      - REGISTRATION_MODE=${REGISTRATION_MODE:-closed}
       - CRON_SECRET=${CRON_SECRET:-}
     depends_on:
       db:
