@@ -149,7 +149,7 @@ export async function proxy(request: NextRequest) {
   // Allow public routes — no auth required
   // VULN-001 FIX: Removed /api/sites (now requires auth)
   // VULN-002 FIX: Removed /api/debug (now requires auth)
-  // VULN-003 FIX: Removed /api/cron (now requires auth)
+  // VULN-003: /api/cron is listed below; its routes require CRON_SECRET
   if (
     pathname.startsWith("/api/collect") ||
     pathname.startsWith("/api/auth/login") ||
@@ -161,6 +161,12 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/api/public") ||
     pathname.startsWith("/api/v1") ||
     pathname.startsWith("/api/mcp") || // MCP endpoint — bearer token auth handled in the route itself
+    // Cron endpoints are called by the server's crontab, which has no session
+    // cookie. Each route checks `Authorization: Bearer $CRON_SECRET` itself and
+    // fails closed when CRON_SECRET is unset (VULN-003). Requiring a session here
+    // as well meant no cron call could ever succeed (uptime and email reports
+    // never ran on the live install).
+    pathname.startsWith("/api/cron") ||
 
     pathname === "/login" ||
     pathname === "/register" ||
@@ -176,12 +182,11 @@ export async function proxy(request: NextRequest) {
   }
 
   // Protect all authenticated routes:
-  // /dashboard/*, /api/dashboard/*, /api/sites/*, /api/debug/*, /api/cron/*
+  // /dashboard/*, /api/dashboard/*, /api/sites/*, /api/debug/*
   const isProtectedApi =
     pathname.startsWith("/api/dashboard") ||
     pathname.startsWith("/api/sites") ||
     pathname.startsWith("/api/debug") ||
-    pathname.startsWith("/api/cron") ||
     pathname === "/api/auth/me";
   const isProtectedPage = pathname.startsWith("/dashboard");
 
