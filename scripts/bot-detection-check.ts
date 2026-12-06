@@ -236,6 +236,16 @@ const cases: Case[] = [
     country: "US",
   },
   {
+    // landager.com, Dec 2026: headless Chrome that sends Sec-CH-UA (-15) scored 45.
+    name: "Headless crawler: 800x600 + UTC clock, sends Sec-CH-UA",
+    expectBot: true,
+    ua: CHROME,
+    headers: { ...beaconHeaders, "sec-ch-ua": '"Chromium";v="131", "Google Chrome";v="131"' },
+    payload: { ...goodPayload, screen: "800x600", timezone: "UTC", language: "en-US" },
+    siteDomain: "example.com",
+    country: "US",
+  },
+  {
     name: "Headless crawler: 800x600, Shanghai zone, US IP",
     expectBot: true,
     ua: CHROME,

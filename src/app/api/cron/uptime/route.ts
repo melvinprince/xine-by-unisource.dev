@@ -37,7 +37,9 @@ export async function GET(request: NextRequest) {
           signal: AbortSignal.timeout(5000),
           redirect: "manual", // Don't follow redirects to potentially internal URLs
         });
-        status = res.ok ? "up" : "degraded";
+        // Redirects are not followed (see above), so a site that answers its
+        // bare domain with a 3xx (e.g. landager.com -> /en) is up, not degraded.
+        status = res.ok || (res.status >= 300 && res.status < 400) ? "up" : "degraded";
       } catch {
         // Site unreachable — status stays 'down'
       }

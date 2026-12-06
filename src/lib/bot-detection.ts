@@ -356,6 +356,20 @@ export function detectBot(input: DetectionInput): BotVerdict {
       add(25, "timezone_country_mismatch");
     }
     if (!str(payload.language)) add(10, "language_missing");
+
+    // A framework-default or square viewport AND a server clock together are
+    // a headless browser on a server, not a person: the two are independent
+    // settings that a real desktop almost never gets wrong at the same time.
+    // Without this, a headless Chrome that sends Sec-CH-UA (-15) lands at 45
+    // and stays "human" (landager.com, Dec 2026: ~500 pageviews in 3 days
+    // from 800x600 + UTC + Windows Chrome, ~4 s per page). Only fires when
+    // both soft signals already fired, so no single signal flags on its own.
+    if (
+      (signals.includes("screen_headless_default") || signals.includes("screen_square")) &&
+      signals.includes("timezone_utc")
+    ) {
+      add(20, "headless_screen_server_clock");
+    }
   }
 
   // -- Origin / domain provenance --
